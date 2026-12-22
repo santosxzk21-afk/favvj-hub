@@ -178,16 +178,25 @@ local function ligarShiftLock()
    local UIS = game:GetService("UserInputService")
    local VIM = game:GetService("VirtualInputManager")
 
-   -- já tá travado no centro, não faz nada
+   -- já tá ligado, não faz nada
    if UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then return end
 
-   VIM:SendKeyEvent(true, Enum.KeyCode.LeftShift, false, game)
-   task.wait()
-   VIM:SendKeyEvent(false, Enum.KeyCode.LeftShift, false, game)
+   VIM:SendKeyEvent(true, Enum.KeyCode.LeftShift, false, game)  -- aperta
+   task.wait(0.11)
+   VIM:SendKeyEvent(false, Enum.KeyCode.LeftShift, false, game) -- solta
 end
 
 game:GetService("ContextActionService"):BindActionAtPriority("ShiftAntesDoPulo", function(_, estado)
    if shiftNoPulo and estado == Enum.UserInputState.Begin then
+      local char = game.Players.LocalPlayer.Character
+      local hrp = char and char:FindFirstChild("HumanoidRootPart")
+      local cam = workspace.CurrentCamera
+      if hrp and cam then
+         local olhar = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+         if olhar.Magnitude > 0 then
+            hrp.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + olhar)
+         end
+      end
       task.spawn(ligarShiftLock)
    end
    return Enum.ContextActionResult.Pass -- o pulo continua normal
