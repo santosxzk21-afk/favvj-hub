@@ -171,36 +171,55 @@ game.Players.LocalPlayer.CharacterAdded:Connect(function()
    end
 end)
 
--- ==================== SHIFT LOCK AO PULAR ====================
+-- ==================== SHIFT LOCK AO PULAR (PC + CELULAR) ====================
+local UIS = game:GetService("UserInputService")
 local shiftNoPulo = false
+local TEMPO_SHIFT = 0.11 -- quanto tempo o Shift fica apertado (se não ligar, aumenta; se atrasar, diminui)
 
-local function ligarShiftLock()
-   local UIS = game:GetService("UserInputService")
-   local VIM = game:GetService("VirtualInputManager")
-
-   -- já tá ligado, não faz nada
-   if UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then return end
-
-   VIM:SendKeyEvent(true, Enum.KeyCode.LeftShift, false, game)  -- aperta
-   task.wait(0.11)
-   VIM:SendKeyEvent(false, Enum.KeyCode.LeftShift, false, game) -- solta
+-- vira o boneco pra onde a câmera olha (é isso que resolveu o VBL)
+local function virarParaCamera()
+   local char = game.Players.LocalPlayer.Character
+   local hrp = char and char:FindFirstChild("HumanoidRootPart")
+   local cam = workspace.CurrentCamera
+   if hrp and cam then
+      local olhar = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
+      if olhar.Magnitude > 0 then
+         hrp.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + olhar)
+      end
+   end
 end
 
+-- só no PC: aperta o Shift de verdade (celular não tem Shift)
+local function ligarShiftLock()
+   -- celular puro (sem teclado): não tem Shift pra apertar
+   if UIS.TouchEnabled and not UIS.KeyboardEnabled then return end
+   -- já tá travado no centro, não faz nada
+   if UIS.MouseBehavior == Enum.MouseBehavior.LockCenter then return end
+
+   local ok, err = pcall(function()
+      local VIM = game:GetService("VirtualInputManager")
+      VIM:SendKeyEvent(true, Enum.KeyCode.LeftShift, false, game)
+      task.wait(TEMPO_SHIFT)
+      VIM:SendKeyEvent(false, Enum.KeyCode.LeftShift, false, game)
+   end)
+   if not ok then warn("[favvj hub] erro no shift lock: " .. tostring(err)) end
+end
+
+-- PC: tecla Espaço
 game:GetService("ContextActionService"):BindActionAtPriority("ShiftAntesDoPulo", function(_, estado)
    if shiftNoPulo and estado == Enum.UserInputState.Begin then
-      local char = game.Players.LocalPlayer.Character
-      local hrp = char and char:FindFirstChild("HumanoidRootPart")
-      local cam = workspace.CurrentCamera
-      if hrp and cam then
-         local olhar = Vector3.new(cam.CFrame.LookVector.X, 0, cam.CFrame.LookVector.Z)
-         if olhar.Magnitude > 0 then
-            hrp.CFrame = CFrame.lookAt(hrp.Position, hrp.Position + olhar)
-         end
-      end
+      virarParaCamera()
       task.spawn(ligarShiftLock)
    end
    return Enum.ContextActionResult.Pass -- o pulo continua normal
 end, false, 3000, Enum.KeyCode.Space)
+
+-- Celular: botão de pulo da tela
+UIS.JumpRequest:Connect(function()
+   if shiftNoPulo and UIS.TouchEnabled then
+      virarParaCamera()
+   end
+end)
 
 MainTab:CreateToggle({
    Name = "Shift Lock ao pular",
